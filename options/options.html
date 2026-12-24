@@ -173,10 +173,12 @@
   .pfchk{display:flex;gap:16px;align-items:center;}
   .toast{position:fixed;right:20px;bottom:20px;background:var(--overlay);color:var(--on-color);border-radius:var(--r-md);padding:8px 16px;font-size:var(--fs-md);display:none;box-shadow:0 6px 18px rgba(0,0,0,.2);z-index:10;}
   .toast.err{background:var(--bad-500);}
+#cardChip{max-width:960px}#cardChip .field{margin-bottom:12px}#cardChip [hidden]{display:none}.market-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}#marketSelect,#marketName,#marketProbe{width:min(100%,400px)}#cardChip textarea{width:100%;box-sizing:border-box;min-height:130px}#cardChip .toolbar{margin-bottom:0}
 </style>
 <link rel="stylesheet" href="../ui/tokens.css">
 <link rel="stylesheet" href="../ui/components.css">
 <link rel="stylesheet" href="../ui/theme.css">
+<link rel="stylesheet" href="knowledge.css">
 </head>
 <body class="hrs-shell">
 <aside class="hrs-side">
@@ -241,7 +243,7 @@
     <div class="subtabs" style="display:none;">
       <div class="stab" data-s="ai">AI 抓取与导入</div>
       <div class="stab on" data-s="list">岗位列表</div>
-      <div class="stab" data-s="chip">芯片公司识别</div>
+      <div class="stab" data-s="chip">企业市场定位</div>
     </div>
 
     <div class="spanel" id="s-ai">
@@ -317,7 +319,7 @@
               <label class="k">复用条件<span class="qtip">?<span class="qbox">选了别的职位，就用它的基础条件</span></span></label><select id="jd_basefrom"><option value="">不复用，单独设置</option></select>
               <span></span><span></span>
               <label class="k">最低经验</label><div class="inl"><input id="b_exp" type="number" min="0" max="40" placeholder="不限"><span>年</span></div>
-              <label class="k">芯片行业<span class="qtip">?<span class="qbox">看过往公司名，规则在「芯片公司识别」</span></span></label><label class="chk"><input type="checkbox" id="b_chip"> 必须有芯片公司经历</label>
+              <label class="k">行业经历<span class="qtip">?<span class="qbox">看过往公司名，规则在「企业市场定位」</span></span></label><label class="chk"><input type="checkbox" id="b_chip"> <span id="jobMarketRequirement">必须有目标行业经历</span></label>
             </div>
             <div class="more" id="foldBase">
             <div class="g2" id="baseFields">
@@ -484,7 +486,7 @@
       <table class="ptable" id="greetTable"></table>
     </div>
 
-    <div class="n" style="font-size:var(--fs-sm);color:var(--muted);">打招呼的条件（城市、年龄、学历、经验、芯片行业、Job relevance、加分项）在「岗位管理」里设置。</div>
+    <div class="n" style="font-size:var(--fs-sm);color:var(--muted);">打招呼的条件（城市、年龄、学历、经验、目标行业经历、Job relevance、加分项）在「岗位管理」里设置。</div>
     </div>
     <div data-v="set">
     <div class="note">独立功能：在 Boss「推荐牛人」、猎聘「人才推荐」页按岗位计划自动打招呼，和沟通筛选互不影响。出现验证码、操作频繁、次数上限等提示会立即停止。插件只能模拟鼠标操作，平台仍可能识别为自动化，请保持低频，账号风险自行评估。</div>
@@ -825,7 +827,7 @@
           <button class="set-gh" type="button"><span>规则与诊断</span><svg class="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
           <div class="set-gl">
             <a class="set-i" href="#set=basedef" data-sec="basedef" data-kw="城市 年龄 学历 默认"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="1.5"/><path d="M9 4V2.8h6V4M8.5 10h7M8.5 14h5"/></svg><span>新岗位默认条件</span></a>
-            <a class="set-i" href="#set=chip" data-sec="chip" data-kw="芯片 半导体 识别词 排除词 行业"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.2"/><path d="M10 3.5V7M14 3.5V7M10 17v3.5M14 17v3.5M3.5 10H7M3.5 14H7M17 10h3.5M17 14h3.5"/></svg><span>芯片公司识别</span></a>
+            <a class="set-i" href="#set=chip" data-sec="chip" data-kw="行业 市场定位 互联网 芯片 人工智能 设计 公司 识别词 排除词"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.2"/><path d="M10 3.5V7M14 3.5V7M10 17v3.5M14 17v3.5M3.5 10H7M3.5 14H7M17 10h3.5M17 14h3.5"/></svg><span>企业市场定位</span></a>
             <a class="set-i" href="#set=sel" data-sec="sel" data-kw="选择器 诊断 改版 抓不到 日志"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg><span>选择器与诊断</span></a>
             <a class="set-i" href="#set=evalset" data-sec="evalset" data-kw="评测 打标 标注 漏打 误打 准确 一致率 样本"><svg viewBox="0 0 24 24"><path d="M5 12.5l4 4L19 6.5"/><path d="M4 20h16"/></svg><span>评测集</span></a>
             <a class="set-i" href="#set=kb" data-sec="kb" data-kw="知识库 叫法 同义词 方向 相近 职位 岗位"><svg viewBox="0 0 24 24"><path d="M5 4.5h11a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8.5h6"/></svg><span>岗位知识库</span></a>
@@ -937,7 +939,7 @@
       <div class="card" id="backupCard">
         <div class="row">
           <div class="k">包含</div>
-          <div style="font-size:var(--fs-md);line-height:1.9;">计划任务、在招岗位（含基础条件、Job relevance、加分项、JD 原文、智选和打招呼的开关与上限）、智选和打招呼的运行设置、话术、公司名、归档设置、芯片公司识别词、执行时段、选择器
+          <div style="font-size:var(--fs-md);line-height:1.9;">计划任务、在招岗位（含基础条件、Job relevance、加分项、JD 原文、智选和打招呼的开关与上限）、智选和打招呼的运行设置、话术、公司名、归档设置、行业识别词、执行时段、选择器
             <div class="n">不包含：人才库候选人、简历文件、今日进度和打招呼记录、诊断日志。导入后运行模式一律设为「停止」，计划任务也会关闭，确认无误再手动打开。</div></div>
         </div>
         <div class="toolbar" style="margin:10px 0 0;">
@@ -1070,23 +1072,20 @@
       </div>
       </section>
       <section class="set-sec" data-sec="chip">
-        <div class="set-sh"><div class="set-sh-t"><h2>芯片公司识别</h2><div class="desc">岗位基础条件勾选「必须有芯片行业经历」时使用。候选人过往公司名里带识别词、且不带排除词，就算芯片公司</div><p class="set-sum">岗位勾选「必须有芯片行业经历」时，用这里的词判断候选人过往公司</p></div></div>
-      <div class="card" id="cardChip">
-        <div class="grid" style="margin-top:8px;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));">
-          <div class="field"><label>识别词（公司名里带任意一个就算芯片公司）</label><textarea id="chipWords" style="min-height:140px;"></textarea>
-            <div class="n">每行一个。除了「半导体、芯、微电子」这类字，也列了名字里不带这些字的常见芯片公司，如海思、展锐、韦尔</div></div>
-          <div class="field"><label>排除词（带「微」「芯」但不是芯片公司）</label><textarea id="chipExclude" style="min-height:140px;"></textarea>
-            <div class="n">每行一个。公司名里带排除词的不算，如微软、微信、微博</div></div>
+        <div class="set-sh"><div class="set-sh-t"><h2>企业市场定位</h2><p class="set-sum" id="marketSummary"></p></div></div>
+        <div class="card" id="cardChip" data-keep-hint>
+          <div class="field"><label for="marketSelect">企业所属行业</label><select id="marketSelect"></select></div>
+          <div class="field" id="marketCustom" hidden><label for="marketName">行业名称</label><input id="marketName" maxlength="40" placeholder="例如，新能源"></div>
+          <div class="grid market-grid">
+            <div class="field"><label for="chipWords">识别词</label><textarea id="chipWords" rows="7"></textarea><div class="n">每行一个公司名或行业词，命中任意一个即可。</div></div>
+            <div class="field"><label for="chipExclude">排除词</label><textarea id="chipExclude" rows="7"></textarea><div class="n">每行一个。公司名称含排除词时，跳过这家公司。</div></div>
+          </div>
+          <div class="field"><label for="marketProbe">试判公司名</label><input id="marketProbe" placeholder="输入候选人曾任职的公司名"><output id="marketResult" class="n" aria-live="polite"></output></div>
+          <div class="toolbar"><button class="btn" id="btnSaveChip">保存定位与规则</button><button class="btn ghost" id="btnResetChip">载入行业预设词</button></div>
         </div>
-        <div class="toolbar" style="margin:10px 0 0;">
-          <button class="btn" id="btnSaveChip">保存识别规则</button>
-          <button class="btn ghost" id="btnResetChip">恢复内置名单</button>
-          <span style="font-size:var(--fs-sm);color:var(--muted);">公司名取自 Boss 顶部工作经历，被截断（显示成「…」）的部分读不到</span>
-        </div>
-      </div>
       </section>
       <section class="set-sec" data-sec="evalset">
-        <div class="set-sh"><div class="set-sh-t"><h2>评测集</h2><p class="set-sum">给打招呼判过的卡片标「该不该打」、智选判过的会话标「合不合格」，当作标准答案。换了判定规则、改了岗位知识库以后，看漏打率、误打率有没有变好</p></div>
+        <div class="set-sh"><div class="set-sh-t"><h2>评测集</h2><p class="set-sum">当前定位为「<strong id="evMarket"></strong>」。给打招呼判过的卡片标「该不该打」、智选判过的会话标「合不合格」，当作标准答案。换了判定规则、改了岗位知识库以后，看漏打率、误打率有没有变好</p></div>
           <div class="set-sh-act"><label class="ev-collect"><input type="checkbox" id="evCollect"> 采集评测样本</label><button class="btn ghost sm" id="evBlind" type="button" data-tip="随机挑 20 张标过的，不看之前的标注再标一遍，看两次一不一致（目标 80% 以上）">盲测复核</button><button class="btn ghost sm" id="evImport" type="button" data-tip="把同事导出的评测集合进来，几个人分工打标">导入评测集</button><button class="btn ghost sm" id="evExport" type="button" data-tip="只导出标过的卡片，已去掉姓名、电话、邮箱。真实候选人的评测集放进代码的 tests/eval/local 文件夹（不进仓库），npm run eval 会用它">导出评测集</button><button class="btn danger sm" id="evClear" type="button">清空没标的</button><input type="file" id="evImportFile" accept=".json" style="display:none;"></div></div>
       <div class="card ev-imp" id="evImp" hidden></div>
       <div class="card ev-kpis" id="evKpi"></div>
@@ -1094,7 +1093,7 @@
       <div class="card ev-work">
         <div class="ev-bar">
           <select id="evKind" aria-label="哪一类"><option value="card">打招呼卡片</option><option value="chat">智选会话</option></select>
-          <select id="evJob"><option value="">全部岗位</option></select>
+          <select id="evGroup" aria-label="评测岗位大类"></select><select id="evJob" aria-label="评测岗位"><option value="">全部岗位</option></select>
           <div class="rl-seg" id="evFlt" role="group" aria-label="看哪些"><button type="button" data-v="todo" class="on">没标的</button><button type="button" data-v="all">全部</button><button type="button" data-v="miss">漏打</button><button type="button" data-v="false">误打</button><button type="button" data-v="unsure">拿不准</button></div>
           <label class="ev-show"><input type="checkbox" id="evShow"> 显示插件的判定</label>
           <span class="ev-pos" id="evPos"></span>
@@ -1110,24 +1109,26 @@
           <button class="btn ghost sm" type="button" data-nav="-1">上一张 <kbd>←</kbd></button>
           <button class="btn ghost sm" type="button" data-nav="1">下一张 <kbd>→</kbd></button>
         </div>
-        <input id="evNote" type="text" placeholder="理由（选填）。拿不准的写一句，例如「SoC 平台验证算不算 IC 验证？」">
+        <input id="evNote" type="text" placeholder="理由（选填），可记录哪段经历符合岗位要求，或还需要核实什么">
       </div>
       </section>
       <section class="set-sec" data-sec="kb">
-        <div class="set-sh"><div class="set-sh-t"><h2>岗位知识库</h2><p class="set-sum">判断「做过本岗位」「和招聘岗位相关」时用的方向和叫法，打招呼、智选、简历详情共用这一份。方向可以自己加、自己删（内置的删了可以恢复），也可以给方向补充叫法，保存后已打开的 BOSS / 猎聘页面立即生效</p></div>
-          <div class="set-sh-act"><button class="btn sm" id="kbSave" type="button">保存修改</button></div></div>
-      <div class="card kb-add">
-        <b class="kb-st">新增方向</b><p class="kb-sp">招的岗位不在下面的方向里时（例如射频、光学、电源管理）在这里加。叫法写候选人职位名里常见的写法，相近方向写表格里和它挨着的方向，不写百分比按 60% 算</p>
-        <div class="kb-add-f">
-          <input type="text" id="kbNewName" placeholder="方向名称，例如：射频">
-          <select id="kbNewG" aria-label="大类"><option value="ic">芯片</option><option value="tech">其他技术</option><option value="biz">职能</option></select>
-          <input type="text" id="kbNewKw" placeholder="叫法，逗号隔开，例如：射频，RF工程师，RFIC">
-          <input type="text" id="kbNewNear" placeholder="相近方向（选填），例如：模拟设计 60%">
-          <button class="btn sm" id="kbNewAdd" type="button">加到知识库</button>
+        <div class="set-sh"><div class="set-sh-t"><h2>岗位知识库</h2><p class="set-sum"><strong id="kbMarket"></strong> · 打招呼、智选和简历详情共用当前行业的岗位方向与叫法。</p></div><div class="set-sh-act"><button class="btn" id="kbNew" type="button">新增方向</button></div></div>
+        <div class="card kb-directory">
+          <div class="kb-tools"><input id="kbSearch" type="search" aria-label="搜索方向或叫法" placeholder="搜索岗位方向或叫法"><select id="kbGroup" aria-label="筛选岗位大类"></select><button type="button" class="btn ghost sm" id="kbEval">查看对应评测</button></div>
+          <div id="kbTable"></div>
+          <details class="kb-fold" id="kbRemoved" hidden><summary>已删除的内置方向</summary><div id="kbRestoreList"></div></details>
+          <details class="kb-fold" id="kbSuggest"><summary id="kbSuggestTitle">评测建议</summary><div id="kbSuggestions"></div></details>
         </div>
-      </div>
-      <div class="card" id="kbSuggest"></div>
-      <div class="card"><div id="kbTable"></div><div class="kb-removed" id="kbRemoved" hidden></div></div>
+        <dialog id="kbDialog" aria-labelledby="kbEditTitle"><form id="kbForm">
+          <h3 id="kbEditTitle">新增方向</h3><p id="kbContext"></p>
+          <label for="kbNewName">方向名称</label><input id="kbNewName" required maxlength="64" placeholder="例如，档案管理">
+          <label for="kbNewG">岗位大类</label><select id="kbNewG"></select>
+          <div id="kbBase"></div>
+          <label for="kbNewKw" id="kbKwLabel">岗位叫法</label><textarea id="kbNewKw" rows="3" placeholder="每行一个，也可使用逗号分隔"></textarea>
+          <label for="kbNewNear">相近方向（选填）</label><input id="kbNewNear" list="kbNearChoices" placeholder="输入已有方向名称，可附匹配权重，如 60%"><datalist id="kbNearChoices"></datalist>
+          <p id="kbError" role="alert"></p><div class="kb-actions"><button type="button" class="btn ghost sm" id="kbDelete">删除方向</button><button type="button" class="btn ghost" id="kbCancel">取消</button><button class="btn" id="kbSave" type="submit">保存</button></div>
+        </form></dialog>
       </section>
       <section class="set-sec" data-sec="sel">
         <div class="set-sh"><div class="set-sh-t"><h2>选择器与诊断</h2><p class="set-sum">平台改版、抓不到候选人时才需要</p></div></div>

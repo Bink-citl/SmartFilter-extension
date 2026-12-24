@@ -5,7 +5,7 @@
   function $(id) { return document.getElementById(id); }
   function lines(v) { return String(v == null ? '' : v).split('\n').map(function (s) { return s.trim(); }).filter(Boolean); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  var VERSION = chrome.runtime.getManifest().version;
+  var VERSION = chrome.runtime.getManifest().version_name || chrome.runtime.getManifest().version;
   $('ver').textContent = 'v' + VERSION;
 
   var toastTimer = null;
@@ -235,7 +235,7 @@
   function condText(j, kind) {
     var r = P.rulesOf(j, jds, kind);
     var n = r.hardRequirements.length + (r.requireChip ? 1 : 0);
-    return n ? n + ' 条要求' + (r.requireChip ? '（含芯片行业）' : '') : '没有条件，所有人合格';
+    return n ? n + ' 条要求' + (r.requireChip ? '（含' + HRSIndustry.resolve(settingsCache).name + '行业经历）' : '') : '没有条件，所有人合格';
   }
   function qv(j, k) { var q = j.quota || {}; var v = q[k] != null ? q[k] : (k === 'bossScreen' || k === 'liepinScreen' ? j.dailyQuota : 0); return parseInt(v, 10) > 0 ? parseInt(v, 10) : ''; }
   // v1.9.14 没有这个平台标签：上限固定 0，不能改
@@ -552,11 +552,47 @@
     });
   });
 
-  // ---------- 芯片公司识别规则 ----------
+  var industry = window.HRSIndustry;
+  function drawMarket(settings) {
+    var active = industry.resolve(settings), sel = $('marketSelect');
+    sel.replaceChildren();
+    Object.keys(industry.markets).concat(Object.keys(settings.marketRules || {}).filter(industry.isCustom)).forEach(function (id) {
+      sel.add(new Option(industry.resolve(settings, id).name, id));
+    });
+    sel.add(new Option('添加自定义行业…', 'new'));
+    sel.value = active.id;
+    $('jobMarketRequirement').textContent = '必须有' + active.name + '行业经历';
+    $('marketSummary').textContent = '当前生效：' + active.name + '。岗位勾选「必须有' + active.name + '行业经历」时，用这里的词判断候选人过往公司。';
+    editMarket();
+  }
+  function editMarket() {
+    var id = $('marketSelect').value, creating = id === 'new';
+    $('marketCustom').hidden = !creating;
+    $('marketName').value = '';
+    var m = industry.resolve(settingsCache, creating ? 'custom:新行业' : id);
+    $('chipWords').value = m.words.join('\n');
+    $('chipExclude').value = m.exclude.join('\n');
+    $('btnResetChip').disabled = creating || industry.isCustom(id);
+    probeMarket();
+  }
+  function probeMarket() {
+    var name = $('marketProbe').value.trim(), words = lines($('chipWords').value);
+    var result = industry.judge('', words, lines($('chipExclude').value), [name + ' · 测试岗位']);
+    $('marketResult').textContent = !name ? '' : result.matched ? '命中识别词「' + result.word + '」' : '未命中当前识别规则';
+  }
+  $('marketSelect').addEventListener('change', editMarket);
+  ['marketProbe','chipWords','chipExclude'].forEach(function (id) { $(id).addEventListener('input', probeMarket); });
   $('btnSaveChip').addEventListener('click', function () {
-    var w = lines($('chipWords').value), x = lines($('chipExclude').value);
-    if (!w.length) { toast('识别词不能为空', true); return; }
-    save({ chipWords: w, chipExclude: x }, '芯片公司识别规则已保存');
+    var id = $('marketSelect').value, rules = Object.assign({}, settingsCache.marketRules || {});
+    if (id === 'new') {
+      id = 'custom:' + $('marketName').value.trim();
+      if (!industry.isCustom(id)) { toast('请填写行业名称', true); return; }
+      if (rules[id]) { toast('这个行业已存在，请从列表中选择', true); return; }
+    }
+    var words = lines($('chipWords').value);
+    if (id !== 'general' && !industry.prepWords(words).length) { toast('请至少填写一个识别词', true); return; }
+    rules[id] = { words: words, exclude: lines($('chipExclude').value) };
+    save({ marketId: id, marketRules: rules }, '企业定位和识别规则已保存').then(function (s) { if (s) { settingsCache = s; drawMarket(s); } });
   });
   if ($('btnAiSave')) $('btnAiSave').addEventListener('click', function () {
     var ai = readAi();
@@ -593,11 +629,10 @@
     save({ baseDefaults: d }, '').then(function () { persistJds('已给 ' + n + ' 个岗位补上默认条件'); });
   });
   $('btnResetChip').addEventListener('click', function () {
-    if (!confirm('恢复内置识别词和排除词？你加的词会丢失。')) return;
-    save({ chipWords: null, chipExclude: null }, '已恢复内置名单').then(function () {
-      $('chipWords').value = window.HRSIndustry.DEFAULT_WORDS.join('\n');
-      $('chipExclude').value = window.HRSIndustry.DEFAULT_EXCLUDE.join('\n');
-    });
+    var m = industry.resolve({}, $('marketSelect').value);
+    $('chipWords').value = m.words.join('\n');
+    $('chipExclude').value = m.exclude.join('\n');
+    probeMarket(); toast('已载入预设词，保存后生效');
   });
 
   // ---------- Excel 导入导出 ----------
@@ -745,7 +780,7 @@
       .then(function (data) { previewBackup(data, '插件内置的岗位备份'); }).catch(fail('读取内置岗位备份'));
   });
   fetch(chrome.runtime.getURL('data/preset-backup.json')).then(function (r) { return r.json(); }).then(function (d) {
-    if (d && Array.isArray(d.jds)) $('btnBackupPreset').textContent = '导入内置岗位（' + d.jds.length + ' 个，' + new Date(d.exportedAt).toLocaleDateString('zh-CN') + ' 备份）';
+    if (d && Array.isArray(d.jds)) $('btnBackupPreset').textContent = '导入芯片行业旧版岗位（' + d.jds.length + ' 个，' + new Date(d.exportedAt).toLocaleDateString('zh-CN') + ' 备份）';
   }).catch(function () { $('btnBackupPreset').style.display = 'none'; });
   // 新装后第一次打开：告诉你已经自动导入了内置岗位
   chrome.storage.local.get('presetSeed', function (o) {
@@ -782,6 +817,8 @@
       var prev = { savedAt: new Date().toISOString(), settings: cur.settings || {}, jds: cur.jds || [] };
       // v2.5.0 以当前设置为底，再盖上备份里的值：旧版本备份里没有的设置（简历收集命名、操作节奏等）保留现在的，不被重置成默认
       var st = Object.assign({}, cur.settings || {}, JSON.parse(JSON.stringify(data.settings)));
+      st.marketId = data.settings.marketId || 'chip';
+      st.marketRules = data.settings.marketRules || {};
       if (st.ai && !st.ai.key && cur.settings && cur.settings.ai && cur.settings.ai.key) st.ai = Object.assign({}, st.ai, { key: cur.settings.ai.key });   // v1.9.27 保留本机的 API Key
       BACKUP_SKIP.forEach(function (k) { delete st[k]; });
       // 安全起见：导入后智选和打招呼都先停止
@@ -876,8 +913,7 @@
       }
       fillBaseDef(s);
       fillAi(s);
-      $('chipWords').value = (s.chipWords || window.HRSIndustry.DEFAULT_WORDS).join('\n');
-      $('chipExclude').value = (s.chipExclude || window.HRSIndustry.DEFAULT_EXCLUDE).join('\n');
+      drawMarket(s);
       $('planWindowOn').checked = !!s.planWindowOn;
       $('planStart').value = s.planStart || '09:00';
       $('planEnd').value = s.planEnd || '18:00';
@@ -906,6 +942,7 @@
     if (area !== 'local' || !ch.settings || !ch.settings.newValue) return;
     settingsCache = ch.settings.newValue;
     var n = ch.settings.newValue, o = ch.settings.oldValue || {};
+    if (n.marketId !== o.marketId || JSON.stringify(n.marketRules) !== JSON.stringify(o.marketRules)) { drawMarket(n); renderPlanTable(); }
     // v2.6.0 顺序在别处改了（打招呼表格、导入备份、后台对齐）：岗位列表和智选表格跟着重画
     if (['jobOrder', 'planOrder', 'greetOrder', 'jobOrderSync'].some(function (k) { return JSON.stringify(n[k]) !== JSON.stringify(o[k]); })) { renderJobTable(); renderPlanTable(); }
     if (n.paceSec !== o.paceSec && document.activeElement !== $('paceSec')) paintPace(n.paceSec);

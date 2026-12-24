@@ -10,16 +10,20 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var st = { list: [], settings: {}, jds: [], now: {}, kind: 'card', job: '', flt: 'todo', idx: 0, show: false, kbDirty: false };
   var isChat = function (s) { return s.kind === 'chat'; };
-  var inKind = function (s) { return isChat(s) === (st.kind === 'chat'); };
+  var inKind = function (s) { return sampleInGroup(s) && isChat(s) === (st.kind === 'chat'); };
   var VN = { pass: '会打招呼', review: '跳过', reject: '不打招呼' };
   var VC = { pass: '合格', review: '待复核', reject: '不合格' };
   var vn = function (s, v) { return (isChat(s) ? VC : VN)[v] || v || '—'; };
 
   function notify(t, err) { if (window.HRSNotify) HRSNotify[err ? 'error' : 'success'](t); }
   function send(m) { return new Promise(function (r) { chrome.runtime.sendMessage(m, function (x) { void chrome.runtime.lastError; r(x); }); }); }
-  function ropt() { return { industry: window.HRSIndustry, chipWords: st.settings.chipWords, chipExclude: st.settings.chipExclude, chatMode: st.settings.chatEngine === 'unified' ? 'unified' : 'text' }; }
+  function ropt() { return { industry: window.HRSIndustry, market: HRSIndustry.resolve(st.settings), chatMode: st.settings.chatEngine === 'unified' ? 'unified' : 'text' }; }
+  function market() { return HRSIndustry.resolve(st.settings); }
+  function guideKey() { var id = market().id; return id === 'chip' ? 'evalGuides' : 'evalGuides/' + id; }
+  function scoped(list) { var id = market().id; return (list || []).filter(function (s) { return (s.marketId || 'chip') === id; }).sort(function (a, b) { return (b.at || 0) - (a.at || 0); }); }
   function rerunOne(s) { try { st.now[s.id] = E.rerun(s, M, ropt()); } catch (e) { st.now[s.id] = { verdict: s.verdict, reason: s.reason }; } }
   function recompute() {
+    jobGroups.clear();
     K.applySettings(st.settings);
     st.now = {};
     st.list.forEach(rerunOne);
@@ -29,8 +33,8 @@
   var cur = function (s) { return (st.now[s.id] || s).verdict; };
   function load() {
     chrome.storage.local.get(['evalSamples', 'settings', 'jds'], function (o) {
-      st.list = (o.evalSamples || []).slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
-      st.settings = o.settings || {};
+      st.settings = o.settings || { marketId: 'general' };
+      st.list = scoped(o.evalSamples);
       st.jds = o.jds || [];
       recompute();
       paintAll();
@@ -117,9 +121,11 @@
   }
   function paintJobs() {
     var jobs = {}, n = 0, nc = 0;
-    st.list.forEach(function (s) { if (isChat(s)) nc++; if (!inKind(s)) return; n++; jobs[s.jobTitle || '未知岗位'] = (jobs[s.jobTitle || '未知岗位'] || 0) + 1; });
+    groupOptions($('evGroup'), true, group);
+    var filtered = st.list.filter(sampleInGroup);
+    filtered.forEach(function (s) { if (isChat(s)) nc++; if (!inKind(s)) return; n++; jobs[s.jobTitle || '未知岗位'] = (jobs[s.jobTitle || '未知岗位'] || 0) + 1; });
     var ks = $('evKind');
-    if (ks) { ks.innerHTML = '<option value="card">打招呼卡片（' + (st.list.length - nc) + '）</option><option value="chat">智选会话（' + nc + '）</option>'; ks.value = st.kind; }
+    if (ks) { ks.innerHTML = '<option value="card">打招呼卡片（' + (filtered.length - nc) + '）</option><option value="chat">智选会话（' + nc + '）</option>'; ks.value = st.kind; }
     var sel = $('evJob'), v = st.job;
     if (v && !jobs[v]) v = st.job = '';
     sel.innerHTML = '<option value="">全部岗位（' + n + '）</option>' + Object.keys(jobs).sort().map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + '（' + jobs[k] + '）</option>'; }).join('');
@@ -161,7 +167,7 @@
       : vline(now.verdict, now.verdict !== s.verdict && s.verdict ? '<em>采集时：' + esc(vn(s, s.verdict)) + '</em>' : '') + '<p>' + esc(now.reason || '') + '</p>';
     $('evCard').innerHTML =
       '<div class="ev-job"><b>' + esc(s.jobTitle || '') + '</b><span>' + new Date(s.at || 0).toLocaleString('zh-CN', { hour12: false }) + ' · ' + (s.site === 'liepin' ? '猎聘' : 'BOSS') + (isChat(s) ? ' · 智选会话' : '') + (s.label && !st.blind ? ' · 已标「' + E.labelOf(s, s.label) + '」' : '') + '</span></div>' +
-      '<div class="ev-req">岗位要求：' + esc((R.hardRequirements || []).join(' / ') || '—') + '</div>' +
+      '<div class="ev-req">岗位要求：' + esc((R.hardRequirements || []).concat(R.requireChip ? ['必须有' + market().name + '行业经历'] : []).join(' / ') || '—') + '</div>' +
       '<dl class="ev-who"><dt>基本</dt><dd>' + esc(base || '—') + '</dd><dt>期望</dt><dd>' + esc([f.city, f.expectJob].filter(Boolean).join(' · ') || '—') + '</dd></dl>' +
       '<ul class="ev-rows">' + (rows || '<li><b>' + (isChat(s) ? '会话顶部没读到工作经历' : '卡片上没读到工作经历') + '</b></li>') + '</ul>' +
       (isChat(s) && c.text ? '<details class="ev-full"><summary>在线简历（前 6000 字，已去掉姓名、电话、邮箱）</summary><pre>' + esc(c.text) + '</pre></details>' : '') +
@@ -171,18 +177,18 @@
   function paintGuide() {
     var box = $('evGuide');
     if (!box) return;
-    if (!st.job) { box.innerHTML = '<p class="ev-gh">选一个岗位，可以写这个岗位的打标说明（例如「SoC 验证算 IC 验证，FPGA 验证不算」），几个人一起标时按同一个标准</p>'; return; }
-    var g = (st.settings.evalGuides || {})[st.job] || '';
+    if (!st.job) { box.innerHTML = '<p class="ev-gh">选一个岗位，可以写这个岗位的打标说明，记录团队认可的经历和需复核的情况，几个人一起标时按同一个标准</p>'; return; }
+    var g = (st.settings[guideKey()] || {})[st.job] || '';
     if (document.activeElement && document.activeElement.id === 'evGuideTxt') return;
     box.innerHTML = '<details' + (g ? ' open' : '') + '><summary>打标说明：' + esc(st.job) + (g ? '' : '（还没写）') + '</summary><textarea id="evGuideTxt" placeholder="写清楚什么样的算该打、什么样的不算。导出评测集时一起导出">' + esc(g) + '</textarea></details>';
   }
   document.addEventListener('change', function (e) {
     if (!e.target || e.target.id !== 'evGuideTxt' || !st.job) return;
-    var gs = Object.assign({}, st.settings.evalGuides || {});
+    var gs = Object.assign({}, st.settings[guideKey()] || {});
     var v = e.target.value.trim();
     if (v) gs[st.job] = v; else delete gs[st.job];
-    st.settings.evalGuides = gs;
-    if (window.HRSOpt) HRSOpt.save({ evalGuides: gs }, '打标说明已保存');
+    st.settings[guideKey()] = gs;
+    if (window.HRSOpt) HRSOpt.save({ [guideKey()]: gs }, '打标说明已保存');
   });
   // ---------- v3.6.0 盲测复核 ----------
   function paintBlind() {
@@ -213,10 +219,13 @@
 
   // ---------- v3.6.0 导入同事导出的评测集 ----------
   function importApply(r, data) {
-    var gs = Object.assign({}, (data && data.guides) || {}, st.settings.evalGuides || {});
+    var gs = Object.assign({}, (data && data.guides) || {}, st.settings[guideKey()] || {});
+    var marketId = market().id, guideStorageKey = guideKey(), forcedIds = [];
     var save = function () {
-      return send({ type: 'EVAL_IMPORT', list: r.list }).then(function () {
-        if (window.HRSOpt && Object.keys(gs).length) HRSOpt.save({ evalGuides: gs }, '打标说明已合并');
+      if (market().id !== marketId) return;
+      return send({ type: 'EVAL_IMPORT', marketId: marketId, samples: data.samples || data, forcedIds: forcedIds }).then(function (reply) {
+        if (!reply || !reply.ok) { notify('导入失败，请重新打开评测集再试', true); return; }
+        if (window.HRSOpt && Object.keys(gs).length) HRSOpt.save({ [guideStorageKey]: gs }, '打标说明已合并');
         notify('已导入：新增 ' + r.added + ' 张，补上标注 ' + r.labeled + ' 张，一样的 ' + r.same + ' 张' + (r.conflicts.length ? '，标得不一样的 ' + r.conflicts.length + ' 张已按选择处理' : ''));
         $('evImp').hidden = true;
         load();
@@ -235,6 +244,7 @@
       r.conflicts.forEach(function (c, i) {
         var useIn = all || ((document.querySelector('input[name="evc' + i + '"]:checked') || {}).value === 'in');
         if (!useIn) return;
+        forcedIds.push(c.id);
         var x = r.list.filter(function (s) { return s.id === c.id; })[0];
         if (x) { x.label = c.incoming; x.note = c.incomingNote || x.note; x.labeledAt = Date.now(); }
       });
@@ -251,6 +261,10 @@
       if (!f) return;
       f.text().then(function (t) {
         var data = JSON.parse(t);
+        var samples = Array.isArray(data) ? data : data.samples;
+        var id = data.marketId || 'chip';
+        if (id !== market().id) throw new Error('请先将企业市场定位切换为「' + HRSIndustry.resolve({}, id).name + '」');
+        if (!Array.isArray(samples) || samples.some(function (s) { return !s || (s.marketId || 'chip') !== id; })) throw new Error('样本的行业归属与评测集不一致');
         importApply(E.importSet(st.list.map(function (s) { return Object.assign({}, s); }), data), data);
       }).catch(function (e) { notify('导入没成功：' + (e && e.message || e), true); });
     });
@@ -259,7 +273,7 @@
     var T = { yes: st.kind === 'chat' ? '合格' : '该打招呼', no: st.kind === 'chat' ? '不合格' : '不该打', unsure: '拿不准' }, K0 = { yes: 'Y', no: 'N', unsure: 'U' };
     Array.prototype.forEach.call(document.querySelectorAll('.ev-btns [data-l]'), function (b) { var l = b.getAttribute('data-l'); b.innerHTML = T[l] + ' <kbd>' + K0[l] + '</kbd>'; });
   }
-  function paintAll() { paintJobs(); kpi(); paintGuide(); paintCard(); paintKb(); }
+  function paintAll() { $('evMarket').textContent = market().name; paintBlind(); paintJobs(); kpi(); paintGuide(); paintCard(); paintKb(); }
   function label(l) {
     var L = shown(), s = L[st.idx];
     if (!s) return;
@@ -313,12 +327,13 @@
   try { st.show = localStorage.getItem('hrsEvShow') === '1'; $('evShow').checked = st.show; } catch (e) {}
   $('evCollect').addEventListener('change', function () { if (window.HRSOpt) HRSOpt.save({ evalCollect: this.checked }, this.checked ? '已开启采集评测样本' : '已关闭采集评测样本'); });
   $('evExport').addEventListener('click', function () {
-    var d = E.exportSet(st.list, st.settings.evalGuides || {});
+    var d = E.exportSet(st.list, st.settings[guideKey()] || {});
+    d.marketId = market().id;
     if (!d.samples.length) { notify('还没有标过的卡片，先打标再导出', true); return; }
     var blob = new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'SmartFilter_评测集_' + new Date().toISOString().slice(0, 10) + '_' + d.samples.length + '张.json';
+    a.download = 'SmartFilter_评测集_' + market().name + '_' + new Date().toISOString().slice(0, 10) + '_' + d.samples.length + '张.json';
     a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
     notify('已导出 ' + d.samples.length + ' 张标过的卡片');
@@ -327,7 +342,7 @@
     var n = st.list.filter(function (s) { return !s.label; }).length;
     if (!n) { notify('没有没标的卡片'); return; }
     if (!confirm('删掉 ' + n + ' 张还没打标的卡片？标过的不动')) return;
-    send({ type: 'EVAL_CLEAR' }).then(load);
+    send({ type: 'EVAL_CLEAR', marketId: market().id }).then(load);
   });
   document.addEventListener('keydown', function (e) {
     var sec = document.querySelector('.set-sec[data-sec="evalset"]');
@@ -339,148 +354,138 @@
     e.preventDefault();
   });
 
-  // ---------- 岗位知识库 ----------
-  // v3.4.0 方向可以自己加、自己删：内置的删了可以恢复，自己加的叫法、相近方向都能改
-  // 存在设置里：kbExtra（给内置方向补充的叫法）、kbFamilies（自己加的方向）、kbRemoved（删掉的方向）
-  var splitWords = function (v) { return String(v || '').split(/[,，、;；\n]+/).map(function (x) { return x.trim(); }).filter(function (x) { return x.length >= 2; }); };
-  function extraOf(id) { return ((st.settings.kbExtra || {})[id] || []).slice(); }
-  /** 自己加的方向：显示当时填的写法（大小写不变），判断时用的是统一成小写的 */
-  function rawKw(f) { var u = (st.settings.kbFamilies || []).filter(function (x) { return x.id === f.id; })[0]; return u && u.kw ? u.kw : f.base; }
-  function nearText(f) { return Object.keys(f.near || {}).map(function (k) { return K.name(k) + ' ' + Math.round(f.near[k] * 100) + '%'; }).join('、'); }
-  /** 在招岗位里哪些落在这个方向（按岗位名核心部分在知识库里检索） */
-  function jobsOf(id) {
-    var seen = {}, out = [];
-    (st.jds || []).forEach(function (j) {
-      var c = M.coreTitle(j.title) || j.title || '';
-      if (K.famsOf(c).indexOf(id) < 0) return;
-      var k = String(j.title || '').replace(/\s+/g, '');
-      if (!seen[k]) { seen[k] = 1; out.push(j.title); }
-    });
-    return out;
+  // 同一行业的知识库与评测视图共享职类筛选。新方向保存后即可对已有样本重新归类。
+  var editId = '', editMarket = '', group = '', editingConfig = '';
+  function cfg() { return K.config(st.settings); }
+  function groupOptions(select, all, selected) {
+    var groups = K.groupsFor(st.settings);
+    select.replaceChildren();
+    if (all) select.add(new Option('全部岗位大类', ''));
+    Object.keys(groups).forEach(function (key) { select.add(new Option(groups[key], key)); });
+    select.value = selected;
+  }
+  function changeGroup(value) {
+    group = value; st.job = ''; st.idx = 0; st.blind = null;
+    paintAll();
+  }
+  var jobGroups = new Map();
+  function sampleInGroup(s) {
+    if (!group) return true;
+    if (!jobGroups.has(s.jobTitle)) {
+      var hits = K.famsOf(M.coreTitle(s.jobTitle) || s.jobTitle);
+      jobGroups.set(s.jobTitle, K.KB.filter(function (f) { return hits.includes(f.id); }).map(function (f) { return f.g; }));
+    }
+    return jobGroups.get(s.jobTitle).includes(group);
   }
   function paintKb() {
-    if (!$('kbTable') || st.kbDirty) return;
-    var G = K.GROUPS;
-    $('kbTable').innerHTML = '<table class="tbl kb-tbl"><thead><tr><th>方向</th><th>大类</th><th>内置叫法</th><th>相近方向</th><th>补充的叫法（逗号隔开）</th><th></th></tr></thead><tbody>' +
-      // 自己加的方向排在最前面，加完马上能看到
-      K.KB.filter(function (f) { return f.custom; }).concat(K.KB.filter(function (f) { return !f.custom; })).map(function (f) {
-        var js = jobsOf(f.id);
-        var who = js.length ? '<em class="kb-jobs" data-tip="' + esc(js.join('、')) + '">在招 ' + js.length + ' 个：' + esc(js.slice(0, 2).join('、')) + (js.length > 2 ? ' 等' : '') + '</em>' : '';
-        var head = '<td><b>' + esc(f.n) + '</b>' + (f.custom ? '<i class="kb-tag">自定义</i>' : '') + who + '</td><td>' + esc(G[f.g] || f.g) + '</td>';
-        var del = '<td class="kb-op"><button class="btn ghost sm" type="button" data-del="' + esc(f.id) + '">删除</button></td>';
-        if (f.custom) {
-          return '<tr class="kb-custom">' + head + '<td class="kb-muted">自己加的</td>' +
-            '<td><input type="text" data-near="' + esc(f.id) + '" value="' + esc(nearText(f)) + '" placeholder="例如：模拟设计 60%"></td>' +
-            '<td><input type="text" data-kwc="' + esc(f.id) + '" value="' + esc(rawKw(f).join('，')) + '" placeholder="至少写一个叫法"></td>' + del + '</tr>';
-        }
-        return '<tr>' + head + '<td><details><summary>' + f.base.length + ' 个</summary><p>' + esc(f.base.join('、')) + '</p></details></td><td class="kb-near">' + esc(nearText(f) || '—') + '</td>' +
-          '<td><input type="text" data-kb="' + esc(f.id) + '" value="' + esc(extraOf(f.id).join('，')) + '" placeholder="例如：芯片功能仿真"></td>' + del + '</tr>';
-      }).join('') + '</tbody></table>';
-    var rm = K.removedBuiltins(st.settings);
-    $('kbRemoved').hidden = !rm.length;
-    $('kbRemoved').innerHTML = rm.length ? '<b>已删除的内置方向</b><span>判断时不再用，点「恢复」加回来</span><div>' + rm.map(function (f) {
-      return '<span class="kb-rm">' + esc(f.n) + '<button class="btn ghost sm" type="button" data-restore="' + esc(f.id) + '">恢复</button></span>';
-    }).join('') + '</div>' : '';
-    var nearSel = $('kbNewNear');
-    if (nearSel && !nearSel.value) nearSel.placeholder = '相近方向（选填），例如：' + (K.KB[0] ? K.KB[0].n : '数字验证') + ' 60%';
-    var sug = E.kbSuggestions(st.list, M, K, function (s) { var n = st.now[s.id] || s; return isChat(s) ? (n.unified || {}).verdict : n.verdict; }).slice(0, 12);
-    $('kbSuggest').innerHTML = '<b class="kb-st">建议新增的叫法</b><p class="kb-sp">来自评测集：标了「该打招呼」、插件没打，而且职位在知识库里认不出方向的。确认是同一个方向再加</p>' +
-      (sug.length ? '<ul class="kb-sug">' + sug.map(function (x) {
-        return '<li><b>' + esc(x.title) + '</b><span>出现 ' + x.count + ' 次 · ' + esc(x.jobs.join('、')) + '</span><button class="btn ghost sm" type="button" data-add="' + esc(x.fam) + '" data-w="' + esc(x.title.replace(/工程师$/, '')) + '">加到「' + esc(x.famName) + '」</button></li>';
-      }).join('') + '</ul>' : (window.HRSEmpty ? HRSEmpty.html('filter', { compact: true, text: '暂时没有。评测集里标得越多，这里的建议越准' }) : '暂时没有'));
+    var groups = K.groupsFor(st.settings), query = K.clean($('kbSearch').value);
+    $('kbMarket').textContent = market().name;
+    groupOptions($('kbGroup'), true, group);
+    var families = K.KB.filter(function (f) { return (!group || group === f.g) && (!query || [f.n].concat(f.kw).some(function (w) { return K.clean(w).includes(query); })); });
+    families.sort(function (a,b) { return Number(!!b.custom) - Number(!!a.custom) || a.n.localeCompare(b.n,'zh-CN'); });
+    $('kbTable').innerHTML = families.map(function (f) {
+      return '<button type="button" class="kb-result" data-edit="' + esc(f.id) + '"><b>' + esc(f.n) + '</b><small>' + esc(f.kw.slice(0,3).join('、')) + '</small><span>' + esc(groups[f.g]) + ' · ' + f.kw.length + ' 个叫法 ›</span></button>';
+    }).join('') || '<p>没有符合条件的方向，可更换大类、搜索叫法或新增方向。</p>';
+    var removed = K.removedBuiltins(st.settings).filter(function (f) { return !group || f.g === group; });
+    $('kbRemoved').hidden = !removed.length;
+    $('kbRestoreList').innerHTML = removed.map(function (f) { return '<button type="button" class="btn ghost sm" data-restore="' + esc(f.id) + '">恢复 ' + esc(f.n) + '</button>'; }).join('');
+    var suggestions = E.kbSuggestions(st.list.filter(sampleInGroup), M, K, function (s) { var n=st.now[s.id] || s; return isChat(s) ? (n.unified || {}).verdict : n.verdict; });
+    $('kbSuggestTitle').textContent = '来自评测集的叫法建议（' + suggestions.length + '）';
+    $('kbSuggestions').innerHTML = suggestions.map(function (x) { return '<p>' + esc(x.title) + ' · ' + esc(x.jobs.join('、')) + ' · ' + x.count + ' 次 <button class="btn ghost sm" type="button" data-edit="' + esc(x.fam) + '" data-word="' + esc(x.title) + '">补充到' + esc(x.famName) + '</button></p>'; }).join('') || '<p>当前范围暂无建议。标记为合格但未通过的样本，可用于发现未收录的职位叫法。</p>';
   }
-  /** 表格里现在填的内容 → { kbExtra, kbFamilies }。自己加的方向叫法清空了不保存这个改动，返回 error */
-  function collectKb() {
-    var extra = {}, err = '';
-    Array.prototype.forEach.call(document.querySelectorAll('#kbTable input[data-kb]'), function (i) {
-      var ws = splitWords(i.value);
-      if (ws.length) extra[i.getAttribute('data-kb')] = ws;
-    });
-    var fams = (st.settings.kbFamilies || []).map(function (u) {
-      var x = JSON.parse(JSON.stringify(u));
-      var ki = document.querySelector('#kbTable input[data-kwc="' + u.id + '"]'), ni = document.querySelector('#kbTable input[data-near="' + u.id + '"]');
-      if (ki) { var ws = splitWords(ki.value); if (ws.length) x.kw = ws; else err = '「' + u.n + '」至少要有一个叫法'; }
-      if (ni) { var pn = K.parseNear(ni.value); x.near = pn.near; if (pn.unknown.length) err = '「' + u.n + '」的相近方向里认不出：' + pn.unknown.join('、') + '。写表格里已有的方向名'; }
-      return x;
-    });
-    return { kbExtra: extra, kbFamilies: fams, error: err };
+  function openEditor(id, word) {
+    var f = K.KB.find(function (x) { return x.id === id; });
+    $('kbDelete').textContent = '删除方向';
+    editId = id; editMarket = market().id; editingConfig = JSON.stringify(cfg());
+    var builtin = f && f.builtin;
+    $('kbEditTitle').textContent = f ? '编辑岗位方向' : '新增岗位方向';
+    $('kbContext').textContent = '企业市场定位 · ' + market().name;
+    $('kbNewName').value = f ? f.n : ''; $('kbNewName').readOnly = !!builtin;
+    groupOptions($('kbNewG'), false, f ? f.g : group || Object.keys(K.groupsFor(st.settings))[0]);
+    $('kbNewG').disabled = !!builtin;
+    $('kbBase').textContent = builtin ? '内置叫法：' + f.base.join('、') : '';
+    $('kbKwLabel').textContent = builtin ? '补充叫法' : '岗位叫法';
+    var custom = (cfg().kbFamilies || []).find(function (x) { return x.id === id; });
+    var words = builtin ? (cfg().kbExtra || {})[id] || [] : custom ? custom.kw : [];
+    $('kbNewKw').value = Array.from(new Set(words.concat(word || []))).join('，');
+    var active = new Set(K.KB.map(function (x) { return x.id; }));
+    $('kbNewNear').value = f ? Object.keys(f.near || {}).filter(function (k) { return active.has(k); }).map(function (k) { return K.name(k) + ' ' + Math.round(f.near[k]*100) + '%'; }).join('，') : '';
+    $('kbNewNear').readOnly = !!builtin;
+    $('kbNearChoices').replaceChildren(...K.KB.filter(function (x) { return x.id !== id; }).map(function (x) { return new Option(x.n,x.n); }));
+    $('kbDelete').hidden = !f; $('kbError').textContent = ''; $('kbDialog').showModal();
   }
-  function saveKb(patch, msg) {
-    var c = collectKb();
-    if (c.error) { notify(c.error, true); return Promise.resolve(false); }
-    var all = Object.assign({ kbExtra: c.kbExtra, kbFamilies: c.kbFamilies, kbRemoved: (st.settings.kbRemoved || []).slice() }, patch || {});
-    var save = window.HRSOpt ? HRSOpt.save(all, msg) : HRSStore.saveSettings(all);
-    return Promise.resolve(save).then(function () {
-      st.kbDirty = false;
-      Object.assign(st.settings, all);
-      recompute(); paintAll();
-      return true;
-    });
+  function saveConfig(patch, message) {
+    var key = K.configKey(st.settings), next = Object.assign({}, cfg(), patch);
+    return HRSStore.saveSettings({ [key]: next }).then(function (settings) {
+      if ($('kbDialog').open) $('kbDialog').close();
+      st.settings = settings; recompute(); paintAll(); notify(message);
+    }).catch(function () { notify('保存失败，请重试', true); });
   }
-  document.addEventListener('input', function (e) { if (e.target.closest && e.target.closest('#kbTable')) st.kbDirty = true; });
-  $('kbSuggest').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-add]'); if (!b) return;
-    var id = b.getAttribute('data-add');
-    var inp = document.querySelector('#kbTable input[data-kb="' + id + '"]') || document.querySelector('#kbTable input[data-kwc="' + id + '"]'); if (!inp) return;
-    var w = b.getAttribute('data-w');
-    inp.value = inp.value ? inp.value + '，' + w : w;
-    st.kbDirty = true;
-    inp.focus();
-    notify('已填到「' + K.name(id) + '」，确认后点「保存修改」');
+  function editorCurrent() {
+    if (editMarket === market().id && editingConfig === JSON.stringify(cfg())) return true;
+    $('kbError').textContent = '当前知识库已更新，请重新打开方向再编辑。'; return false;
+  }
+  $('kbForm').addEventListener('submit', function (e) {
+    e.preventDefault(); if (!editorCurrent()) return;
+    var name = $('kbNewName').value.trim(), words = [...new Set($('kbNewKw').value.split(/[,，、;；\n]+/).map(function (w) { return w.trim(); }).filter(Boolean))];
+    var f = K.KB.find(function (x) { return x.id === editId; });
+    var err = $('kbError');
+    if (words.some(function (w) { return w.length < 2; })) { err.textContent = '每个叫法至少需要两个字符。'; return; }
+    if (f && f.builtin) { saveConfig({ kbExtra: Object.assign({},cfg().kbExtra,{ [editId]:words }) },'补充叫法已保存'); return; }
+    if (name.length < 2 || !words.length) { err.textContent = '请填写至少两个字符的方向名称和至少一个岗位叫法。'; return; }
+    if (K.KB.concat(K.removedBuiltins(st.settings)).some(function (x) { return x.id !== editId && K.clean(x.n) === K.clean(name); })) { err.textContent = '该方向已存在，请编辑或恢复已有方向。'; return; }
+    var near = K.parseNear($('kbNewNear').value);
+    if (near.unknown.length || near.near[editId]) { err.textContent = '相近方向须选择其他已有方向。请检查 ' + near.unknown.join('、'); return; }
+    var fam = { id:editId || 'u_' + crypto.randomUUID(), n:name, g:$('kbNewG').value, kw:words, near:near.near };
+    saveConfig({kbFamilies:(cfg().kbFamilies || []).filter(function (x) { return x.id !== editId; }).concat([fam])},'岗位方向已保存');
   });
-  $('kbSave').addEventListener('click', function () { saveKb(null, '岗位知识库已保存，已打开的 BOSS / 猎聘页面立即生效'); });
-  // 新增方向
-  $('kbNewAdd').addEventListener('click', function () {
-    var n = $('kbNewName').value.trim(), kw = splitWords($('kbNewKw').value), pn = K.parseNear($('kbNewNear').value);
-    if (n.length < 2) { notify('方向名称至少两个字', true); $('kbNewName').focus(); return; }
-    var clash = K.KB.concat(K.removedBuiltins(st.settings)).filter(function (f) { return K.clean(f.n) === K.clean(n); })[0];
-    if (clash) { notify('已经有「' + clash.n + '」这个方向' + (clash.builtin && (st.settings.kbRemoved || []).indexOf(clash.id) >= 0 ? '（删掉了，到下面点「恢复」）' : '，给它补充叫法就行'), true); return; }
-    if (!kw.length) { notify('至少写一个叫法，例如方向名称本身', true); $('kbNewKw').focus(); return; }
-    if (pn.unknown.length) { notify('相近方向里认不出：' + pn.unknown.join('、') + '。写表格里已有的方向名', true); return; }
-    var fam = { id: 'u_' + Date.now().toString(36), n: n, g: $('kbNewG').value, kw: kw, near: pn.near };
-    var cur = collectKb();
-    if (cur.error) { notify(cur.error, true); return; }
-    st.settings.kbFamilies = cur.kbFamilies.concat([fam]);
-    saveKb(null, '已新增方向「' + n + '」，已打开的 BOSS / 猎聘页面立即生效').then(function (ok) {
-      if (!ok) return;
-      ['kbNewName', 'kbNewKw', 'kbNewNear'].forEach(function (k) { $(k).value = ''; });
-    });
-  });
-  // 删除、恢复
-  $('kbTable').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-del]'); if (!b) return;
-    var id = b.getAttribute('data-del'), f = K.KB.filter(function (x) { return x.id === id; })[0]; if (!f) return;
-    var js = jobsOf(id);
-    var warn = js.length ? '\n\n在招岗位「' + js.slice(0, 5).join('、') + (js.length > 5 ? '」等 ' + js.length + ' 个' : '」') + '靠这个方向判断「做过本岗位」「和招聘岗位相关」，删掉后这些岗位更容易漏打。' : '';
-    if (!confirm('删除方向「' + f.n + '」？' + warn + (f.custom ? '\n\n自己加的方向删了不能恢复，要用得重新加。' : '\n\n内置的方向删了可以在下面恢复。'))) return;
-    if (f.custom) {
-      var cur = collectKb();
-      st.settings.kbFamilies = cur.kbFamilies.filter(function (x) { return x.id !== id; });
-      saveKb(null, '已删除方向「' + f.n + '」');
-    } else saveKb({ kbRemoved: (st.settings.kbRemoved || []).concat([id]) }, '已删除方向「' + f.n + '」，需要时可以恢复');
-  });
-  $('kbRemoved').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-restore]'); if (!b) return;
-    var id = b.getAttribute('data-restore');
-    saveKb({ kbRemoved: (st.settings.kbRemoved || []).filter(function (x) { return x !== id; }) }, '已恢复方向「' + K.name(id) + '」');
-  });
+  $('kbNew').onclick = function () { openEditor('', ''); };
+  $('kbCancel').onclick = function () { $('kbDialog').close(); };
+  $('kbDelete').onclick = function () {
+    if (!editorCurrent()) return;
+    var f = K.KB.find(function (x) { return x.id === editId; });
+    if (!f) return;
+    if ($('kbDelete').textContent !== '确认删除') {
+      $('kbDelete').textContent = '确认删除';
+      $('kbError').textContent = f.builtin ? '删除后停止使用此方向，可以从目录恢复。' : '删除后需重新添加此自定义方向。';
+      return;
+    }
+    var patch = f.custom ? { kbFamilies:(cfg().kbFamilies || []).filter(function (x) { return x.id !== f.id; }) } : { kbRemoved:(cfg().kbRemoved || []).concat([f.id]) };
+    saveConfig(patch,'方向已删除');
+  };
+  $('kbRemoved').onclick = function (e) { var b=e.target.closest('[data-restore]'); if (b) saveConfig({kbRemoved:(cfg().kbRemoved || []).filter(function (id) { return id !== b.dataset.restore; })},'内置方向已恢复'); };
+  function editClick(e) { var b=e.target.closest('[data-edit]'); if (b) openEditor(b.dataset.edit,b.dataset.word); }
+  $('kbTable').onclick = editClick; $('kbSuggest').onclick = editClick;
+  $('kbSearch').oninput = paintKb;
+  $('kbGroup').onchange = $('evGroup').onchange = function () { changeGroup(this.value); };
+  $('kbEval').onclick = function () { HRSSettings.go('evalset'); };
 
   chrome.storage.onChanged.addListener(function (ch, area) {
     if (area !== 'local') return;
     if (ch.settings) {
-      var was = st.settings.chatEngine, kbWas = JSON.stringify([st.settings.kbExtra, st.settings.kbFamilies, st.settings.kbRemoved]);
-      st.settings = ch.settings.newValue || {}; $('evCollect').checked = st.settings.evalCollect !== false;
-      if (kbWas !== JSON.stringify([st.settings.kbExtra, st.settings.kbFamilies, st.settings.kbRemoved])) { recompute(); paintAll(); }   // 别的页面改了知识库
-      else if (was !== st.settings.chatEngine) { recompute(); kpi(); paintCard(); }
+      var prev = st.settings, oldId = market().id;
+      st.settings = ch.settings.newValue || { marketId: 'general' };
+      $('evCollect').checked = st.settings.evalCollect !== false;
+      if (oldId !== market().id) {
+        group = ''; $('kbSearch').value = ''; if ($('kbDialog').open) $('kbDialog').close();
+        st.idx = 0; st.job = ''; st.blind = null;
+        $('evImp').hidden = true;
+        load(); return;
+      }
+      var inputs = [K.configKey(st.settings), 'marketRules', 'chipWords', 'chipExclude', 'kbExtra', 'kbFamilies', 'kbRemoved', 'chatEngine'];
+      if (inputs.some(function (key) { return JSON.stringify(prev[key]) !== JSON.stringify(st.settings[key]); })) { recompute(); paintAll(); }
+      else if (prev[guideKey()] !== st.settings[guideKey()]) paintGuide();
     }
     if (ch.evalSamples) {
-      // 别的页面采集了新卡片：数字更新，当前这张不跳
-      var keep = {};
-      st.list.forEach(function (s) { keep[s.id] = s; });
-      st.list = (ch.evalSamples.newValue || []).slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
-      var fresh = st.list.filter(function (s) { return !keep[s.id]; });
-      if (fresh.length) { K.applySettings(st.settings); fresh.forEach(rerunOne); }
-      paintJobs(); kpi();
+      var before = new Map(st.list.map(function (s) { return [s.id, s]; }));
+      st.list = scoped(ch.evalSamples.newValue);
+      st.list.forEach(function (s) {
+        var old = before.get(s.id);
+        if (!old || old.at !== s.at || old.verdict !== s.verdict) rerunOne(s);
+        before.delete(s.id);
+      });
+      before.forEach(function (_, id) { delete st.now[id]; });
+      paintAll();
     }
   });
   chrome.storage.local.get('settings', function (o) { $('evCollect').checked = ((o.settings || {}).evalCollect !== false); });
