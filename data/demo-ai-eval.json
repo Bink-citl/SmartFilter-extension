@@ -1,0 +1,84 @@
+{
+  "format": "smart-filter-eval",
+  "version": 1,
+  "marketId": "ai",
+  "guides": {
+    "产品经理（合成示例）": "只检查过往雇主是否命中人工智能词表。公司信息缺失时标为拿不准。"
+  },
+  "samples": [
+    {
+      "id": "ai/demo-product-0",
+      "marketId": "ai",
+      "kind": "card",
+      "site": "boss",
+      "at": 1798070400000,
+      "jobTitle": "产品经理（合成示例）",
+      "rules": {
+        "requireChip": true,
+        "hardRequirements": [],
+        "optionalKeywords": []
+      },
+      "card": {
+        "summary": "2022.01-2025.12 星河人工智能有限公司 · 产品经理",
+        "rowLines": [
+          "2022.01-2025.12 星河人工智能有限公司 · 产品经理"
+        ],
+        "cardLines": [
+          "2022.01-2025.12 星河人工智能有限公司 · 产品经理"
+        ],
+        "fields": {}
+      },
+      "label": "yes",
+      "verdict": "pass",
+      "reason": "要求全部满足：人工智能行业经历：星河人工智能有限公司"
+    },
+    {
+      "id": "ai/demo-product-1",
+      "marketId": "ai",
+      "kind": "card",
+      "site": "boss",
+      "at": 1798070401000,
+      "jobTitle": "产品经理（合成示例）",
+      "rules": {
+        "requireChip": true,
+        "hardRequirements": [],
+        "optionalKeywords": []
+      },
+      "card": {
+        "summary": "2022.01-2025.12 星河品牌设计有限公司 · 产品经理",
+        "rowLines": [
+          "2022.01-2025.12 星河品牌设计有限公司 · 产品经理"
+        ],
+        "cardLines": [
+          "2022.01-2025.12 星河品牌设计有限公司 · 产品经理"
+        ],
+        "fields": {}
+      },
+      "label": "no",
+      "verdict": "reject",
+      "reason": "不满足要求：过往公司未命中人工智能识别词（星河品牌设计有限公司）"
+    },
+    {
+      "id": "ai/demo-product-2",
+      "marketId": "ai",
+      "kind": "card",
+      "site": "boss",
+      "at": 1798070402000,
+      "jobTitle": "产品经理（合成示例）",
+      "rules": {
+        "requireChip": true,
+        "hardRequirements": [],
+        "optionalKeywords": []
+      },
+      "card": {
+        "summary": "工作经历未提供",
+        "rowLines": [],
+        "cardLines": [],
+        "fields": {}
+      },
+      "label": "unsure",
+      "verdict": "review",
+      "reason": "过往公司读不到（要求人工智能行业经历），请人工确认"
+    }
+  ]
+}
