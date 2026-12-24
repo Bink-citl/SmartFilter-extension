@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Smart Filter · 智能简历筛选助手",
-  "version": "3.6.0",
+  "version": "3.7.1",
+  "version_name": "3.7.1",
   "description": "按自定义JD在Boss直聘/猎聘自动筛选沟通、在推荐牛人页按计划打招呼、抓取职位JD生成AI导入表。Boss 的打招呼和智选由本机 RPA 助手用真实鼠标键盘执行。数据全部保存在本地。",
   "permissions": [
     "storage",

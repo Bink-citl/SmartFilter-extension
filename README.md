@@ -2,7 +2,7 @@
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Manifest V3](https://img.shields.io/badge/Chrome%20Extension-MV3-4285F4.svg)
-![Version](https://img.shields.io/badge/version-3.6.0-informational.svg)
+![Version](https://img.shields.io/badge/version-3.7.1-informational.svg)
 ![Offline first](https://img.shields.io/badge/data-local%20only-2E7D32.svg)
 
 > **开源、可自托管的简历筛选与决策审计工具 —— 本地解析、可解释评分、每一步决定都可追溯。**
@@ -40,6 +40,7 @@
 | 🎯 JD 驱动 | 从岗位描述生成硬性要求、加分项与匹配规则 |
 | 📊 可解释评分 | 逐项展示命中条件、规则版本与判定原因 |
 | 🧾 **决策审计** | 每判定一人生成决定记录；不合格默认先由 HR 确认；保留期限与按请求删除 |
+| 企业市场定位与岗位知识库 | 按行业维护公司识别词、岗位方向、叫法和相近方向 |
 | 📉 评测集 | 漏打率 / 误打率 / 盲测复核，规则改动可回归验证 |
 | 📦 导出 | 人才库、招聘漏斗、周报、明细 CSV / Excel / Word / PDF |
 | ⚙️ 自动化执行 | 可选的本机 RPA 助手与计划任务，见 [自动化说明](./docs/AUTOMATION.md) |
@@ -49,12 +50,12 @@
 
 ## 30 秒上手
 
-1. 下载并解压本仓库（或从 [Releases](https://github.com/Bink-citl/-smart-filter-extension/releases/latest) 下载 zip）；
+1. 下载并解压本仓库（或从 [Releases](https://github.com/Bink-citl/SmartFilter-extension/releases/latest) 下载 zip）；
 2. 打开 `chrome://extensions`（Edge 为 `edge://extensions`），开启「开发者模式」；
 3. 点「加载已解压的扩展程序」，选择**含 `manifest.json` 的目录**；
-4. 打开工作台 → 「导入内置岗位」→ 立即看到 26 个**虚构示例岗位**与完整评分流程。
+4. 打开工作台，在「设置 → 企业市场定位」选择行业，再到「岗位管理」编辑岗位。
 
-首次加载会自动导入 `data/preset-backup.json` 中的示例数据（示例公司「示例科技（Example Tech）」+ 26 个示例岗位）。**这些数据全部为虚构，不含任何真实企业、岗位或候选人信息**，请按 `data/README.md` 替换为你自己的配置。
+首次安装使用通用定位和招聘专员示例。26 个虚构岗位可在「设置 → 备份与恢复」手动导入。
 
 插件本身**不需要构建**：改完文件在扩展页点「重新加载」即可生效。
 
@@ -108,7 +109,7 @@
 ## 目录速览
 
 ```
-manifest.json          MV3 清单（版本 3.6.0，位于根目录）
+manifest.json          MV3 清单（版本 3.7.1，位于根目录）
 background.js          Service Worker
 content/               招聘站点内容脚本与浮层
 services/              解析、匹配、决定记录、备份、调度等逻辑

@@ -2,7 +2,7 @@
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Manifest V3](https://img.shields.io/badge/Chrome%20Extension-MV3-4285F4.svg)
-![Version](https://img.shields.io/badge/version-3.6.0-informational.svg)
+![Version](https://img.shields.io/badge/version-3.7.1-informational.svg)
 
 > **An open-source, self-hostable resume screening tool with explainable scoring and a full decision audit trail. All data stays on your machine.**
 
@@ -39,12 +39,12 @@
 
 ## Quick start (30 seconds)
 
-1. Download and unzip this repository (or grab the zip from [Releases](https://github.com/Bink-citl/-smart-filter-extension/releases/latest)).
+1. Download and unzip this repository (or grab the zip from [Releases](https://github.com/Bink-citl/SmartFilter-extension/releases/latest)).
 2. Open `chrome://extensions` (or `edge://extensions`) and enable **Developer mode**.
 3. Click **Load unpacked** and select the folder containing `manifest.json`.
-4. Open the workbench → **Import built-in positions** → see 26 **fictional example positions** and the full scoring flow.
+4. Open Settings → Enterprise market positioning, choose your industry and edit your recruiting roles. The job knowledge base and evaluation set share industry and job categories.
 
-On first load, the extension imports `data/preset-backup.json`: a fictional company (`Example Tech`) plus 26 example positions. **No real company, position or candidate data is included.** See [data/README.md](./data/README.md) to replace them.
+New installations start with a general market profile and a recruiting specialist role. The 26 fictional positions can be imported from Settings → Backup and restore.
 
 No build step is required — edit files and click **Reload** in the extensions page.
 

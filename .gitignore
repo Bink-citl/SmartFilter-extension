@@ -3,6 +3,7 @@
 # 真实数据与导出
 data/*
 !data/preset-backup.json
+!data/demo-ai-eval.json
 !data/README.md
 *.sfbak
 *.bak

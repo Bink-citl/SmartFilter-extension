@@ -5,6 +5,7 @@ importScripts('services/store.js');
 importScripts('services/exporter.js');
 importScripts('services/plan.js');
 importScripts('services/industry.js');
+importScripts('services/eval.js');
 importScripts('services/scheduler.js');
 importScripts('services/job-kb.js');
 importScripts('services/resume-score.js');
@@ -37,12 +38,12 @@ importScripts('services/remote-config.js');
               id: HRSStore.uid(),
               schema: 3,
               requireChip: false,
-              title: '示例JD：嵌入式软件工程师',
+              title: '示例JD：招聘专员',
               platformJob: '',
               planEnabled: true,
               dailyQuota: 0,
-              hardRequirements: ['嵌入式|单片机', 'C语言', '本科', '1年以上'],
-              optionalKeywords: ['STM32', 'RTOS', 'Linux', 'ARM', 'Python'],
+              hardRequirements: ['招聘|人才寻访'],
+              optionalKeywords: ['岗位分析', '招聘渠道', '人才盘点'],
               note: '示例岗位，请在「岗位管理 · 岗位列表」改成你自己的'
             };
             chrome.storage.local.set({ jds: [jd] }, () => {
@@ -137,44 +138,6 @@ importScripts('services/remote-config.js');
     });
   }
 
-  // ---------- v2.5.0 内置岗位备份（data/preset-backup.json） ----------
-  // 新装、或者插件里还只有「示例JD」时，自动导入备份里的全部岗位和设置；已经有自己岗位的不覆盖，在「设置 · 备份与恢复」里手动导入
-  function presetLoad() {
-    return fetch(chrome.runtime.getURL('data/preset-backup.json')).then((r) => r.json())
-      .then((d) => (d && d.type === 'settings-backup' && d.settings && Array.isArray(d.jds) ? d : null)).catch(() => null);
-  }
-  // 导入规则和「导入设置文件」一致：智选、打招呼一律停止（两个平台各自的模式也停），计划任务关闭，本机的 AI Key 保留
-  function safeImportSettings(cur, incoming) {
-    cur = cur || {};
-    const st = Object.assign({}, cur, JSON.parse(JSON.stringify(incoming || {})));
-    delete st.lastHealthCheck;
-    if (st.ai && !st.ai.key && cur.ai && cur.ai.key) st.ai = Object.assign({}, st.ai, { key: cur.ai.key });
-    st.masterEnabled = false;
-    st.greetMode = 'stop';
-    if (st.schedule) st.schedule = Object.assign({}, st.schedule, { enabled: false });
-    const sm = st.siteMode || {};
-    st.siteMode = {};
-    ['boss', 'liepin'].forEach((k) => { st.siteMode[k] = Object.assign({}, sm[k] || {}, { masterEnabled: false, greetMode: 'stop' }); });
-    return st;
-  }
-  function seedPreset() {
-    return new Promise((res) => chrome.storage.local.get(['jds', 'settings', 'presetSeed'], res)).then((o) => {
-      if (o.presetSeed) return null;
-      const jds = o.jds || [];
-      const onlySample = jds.every((j) => /^示例JD/.test(String(j && j.title || '')));
-      return presetLoad().then((data) => {
-        if (!data) return null;
-        const mark = { at: Date.now(), from: data.exportedAt || '', count: data.jds.length };
-        if (!onlySample) return chrome.storage.local.set({ presetSeed: Object.assign(mark, { auto: false }) });
-        const prev = { savedAt: new Date().toISOString(), settings: o.settings || {}, jds };
-        const st = safeImportSettings(o.settings, data.settings);
-        const jdsIn = data.jds.map((j) => Object.assign(JSON.parse(JSON.stringify(j)), { id: j.id || HRSStore.uid() }));
-        return chrome.storage.local.set({ settingsBackupPrev: prev, settings: st, jds: jdsIn, presetSeed: Object.assign(mark, { auto: true, notice: true }) })
-          .then(() => HRSStore.getJds());   // 旧版本岗位格式在这里自动迁移
-      });
-    }).catch(() => null);
-  }
-
   // v2.6.0 开着「拖动排序同步」时，岗位列表 / 智选 / 打招呼三处顺序对齐（以岗位列表为准）。只改顺序，不动岗位本身
   function unifyOrders() {
     return Promise.all([HRSStore.getSettings(true), HRSStore.getJds()]).then(([s, jds]) => {
@@ -210,7 +173,7 @@ importScripts('services/remote-config.js');
   // ---------- 每日定时自检 ----------
   chrome.runtime.onInstalled.addListener(() => {
     chrome.alarms.create('hrsDailyHealth', { periodInMinutes: 24 * 60 });
-    ensureDefaults().then(() => seedPreset()).then(() => unifyOrders()).then(() => migrateInboxCats()).then(() => migrateInbox261()).then(() => noteCapMigration()).then(() => refreshBadge());
+    ensureDefaults().then(() => unifyOrders()).then(() => migrateInboxCats()).then(() => migrateInbox261()).then(() => noteCapMigration()).then(() => refreshBadge());
   });
   chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === 'hrsDailyHealth') healthCheck(false).then((r) => {
@@ -536,7 +499,7 @@ importScripts('services/remote-config.js');
     const t = (x.kind === 'chat' ? 'c|' : '') + (x.jdId || '') + '|' + ((x.card && x.card.summary) || '');   // v3.3.0 智选的样本和打招呼的分开
     let h = 0;
     for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
-    return 'e' + (h >>> 0).toString(36) + t.length.toString(36);
+    return (x.marketId && x.marketId !== 'chip' ? x.marketId + '/' : '') + 'e' + (h >>> 0).toString(36) + t.length.toString(36);
   }
   /** 改评测样本都排队做（采集和打标同时发生时不互相覆盖）。fn 可以原地改，也可以返回新数组 */
   function evalEdit(fn) {
@@ -559,9 +522,11 @@ importScripts('services/remote-config.js');
         const old = list.find((x) => x.id === id);
         if (old) Object.assign(old, { at: sample.at, verdict: sample.verdict, reason: sample.reason, score: sample.score, rules: sample.rules, card: sample.card, engine: sample.engine, verdicts: sample.verdicts });
         else list.push(Object.assign({ id, label: '' }, sample));
-        while (list.length > 1500) {
-          const i = list.findIndex((x) => !x.label);
-          list.splice(i >= 0 ? i : 0, 1);
+        const market = sample.marketId || 'chip';
+        const scoped = list.filter(x => (x.marketId || 'chip') === market);
+        if (scoped.length > 1500) {
+          const evict = scoped.find(x => !x.label) || scoped[0];
+          list.splice(list.indexOf(evict), 1);
         }
         chrome.storage.local.set({ evalSamples: list }, () => resolve({ ok: true, id, n: list.length }));
       });
@@ -1201,7 +1166,7 @@ importScripts('services/remote-config.js');
     const add = dec.buf.splice(0);
     if (!add.length) return dec.chain;
     dec.chain = dec.chain.then(() => HRSStore.getSettings()).then((s) => {
-      add.forEach((e) => { if (!e.engine) e.engine = engineTag(s); if (!e.kb) e.kb = 'kb' + ((s.kbFamilies || []).length) + '-' + ((s.kbRemoved || []).length) + '-' + Object.keys(s.kbExtra || {}).length; });
+      add.forEach((e) => { if (!e.engine) e.engine = engineTag(s); if (!e.kb) { const cfg = HRSJobKB.config(s); e.kb = HRSJobKB.configKey(s) + '/' + (cfg.kbFamilies || []).length + '-' + (cfg.kbRemoved || []).length + '-' + Object.keys(cfg.kbExtra || {}).length; } });
       return HRSStore.addDecisions(add);
     }).then(() => sget('procStats')).then((o) => sset({ procStats: DL.pruneAgg(DL.addToAgg(o.procStats, add)) })).catch(() => {});
     return dec.chain;
@@ -1785,12 +1750,22 @@ importScripts('services/remote-config.js');
       case 'EVAL_LABEL':
         return evalEdit((list) => { const x = list.find((y) => y.id === msg.id); if (x) { x.label = msg.label || ''; x.note = msg.note || ''; x.labeledAt = Date.now(); } });
       case 'EVAL_CLEAR':
-        return evalEdit((list) => list.filter((x) => x.label));
+        return evalEdit((list) => list.filter((x) => x.label || (x.marketId || 'chip') !== msg.marketId));
       // v3.6.0 盲测复核的第二次标注、导入同事的评测集（页面合并好整份写回）
       case 'EVAL_LABEL2':
         return evalEdit((list) => { const x = list.find((y) => y.id === msg.id); if (x) { x.label2 = msg.label2 || ''; x.label2At = Date.now(); } });
       case 'EVAL_IMPORT':
-        return Array.isArray(msg.list) ? evalEdit(() => msg.list.slice(-3000)) : Promise.resolve({ ok: false });
+        if (!Array.isArray(msg.samples) || !msg.marketId || msg.samples.some(x => !x || (x.marketId || 'chip') !== msg.marketId)) return Promise.resolve({ ok: false });
+        return evalEdit(list => {
+          const otherIds = new Set(list.filter(x => (x.marketId || 'chip') !== msg.marketId).map(x => x.id));
+          const samples = msg.samples.filter(x => !otherIds.has(x.id));
+          const merged = HRSEval.importSet(list, samples);
+          const forced = new Set(msg.forcedIds || []);
+          merged.conflicts.forEach(c => {
+            if (forced.has(c.id)) Object.assign(merged.list.find(x => x.id === c.id), { label: c.incoming, note: c.incomingNote, labeledAt: Date.now() });
+          });
+          return merged.list;
+        });
       case 'RUNLOG':
         runlogAdd(msg.ev, sender);
         return Promise.resolve({ ok: true });
