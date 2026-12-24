@@ -1,7 +1,7 @@
 # 隐私政策
 
-**生效日期**：2026-11-08 ｜ **适用版本**：Smart Filter 3.6.0
-**联系渠道**：GitHub 仓库 [Security → Report a vulnerability](https://github.com/Bink-citl/-smart-filter-extension/security/advisories/new) 或 [Discussions](https://github.com/Bink-citl/-smart-filter-extension/discussions)
+**生效日期**：2026-11-08 ｜ **适用版本**：Smart Filter 3.7.1
+**联系渠道**：GitHub 仓库 [Security → Report a vulnerability](https://github.com/Bink-citl/SmartFilter-extension/security/advisories/new) 或 [Discussions](https://github.com/Bink-citl/SmartFilter-extension/discussions)
 
 本页可发布到 GitHub Pages 后作为 Chrome 网上应用店的「隐私政策 URL」，也可作为企业法务/安全评审材料。
 
