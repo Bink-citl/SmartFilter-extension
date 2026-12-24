@@ -1419,7 +1419,7 @@
       // 猎聘：每行「时间 公司 · 职位」，公司判行业，职位判岗位关键词（v1.9.8）
       var prof = HRSEngine.cardProfile({ site: SITE, summary: info.summary, fields: { city: info.city, expectJob: info.expectJob, expYearsCard: yCard, baseLine: baseSeg },
         workRows: W, cardLines: cardLines, keywordText: looseText, keywordLoose: !!looseText });
-      var mopt = { industry: window.HRSIndustry, chipWords: st.settings.chipWords, chipExclude: st.settings.chipExclude };
+      var mopt = { industry: window.HRSIndustry, market: HRSIndustry.resolve(st.settings) };
       // v1.9.27 开了「简历详情」的岗位：卡片上只判基础条件，关键词点开完整简历再看
       var dOn = P.detailOn && P.detailOn(jd, 'greet'), DR = dOn ? P.detailRules(jd, st.jds, 'greet') : null;
       mopt.jobTitle = jd.title;   // v2.6.6 做过的职位就是正在招的这个岗位：Job relevance 直接算相关
@@ -1429,7 +1429,7 @@
         st.wrDumpAt = Date.now();
         try { dumpNow('工作经历读不到', c.card, { workLines: info.workLines, segments: cardSegments(c.card) }); } catch (e) {}
       }
-      if (g.requireChip && res.verdict === 'pass' && info.truncated && !(res.hits.rows || []).some(function (r) { return r.rule === '芯片行业' && r.ok; })) {
+      if (g.requireChip && res.verdict === 'pass' && info.truncated && !(res.hits.rows || []).some(function (r) { return r.kind === 'industry' && r.ok; })) {
         res.verdict = 'review'; res.reasons = ['工作经历被截断，看不全公司'];
       }
       evalSample(info, prof, W, g, jd, res, dOn);
@@ -1674,7 +1674,7 @@
         return t.replace(/1[3-9]\d{9}/g, '<电话>').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '<邮箱>');
       };
       var sample = {
-        site: SITE, at: Date.now(), jdId: jd.id, jobTitle: jd.title, detail: !!dOn,
+        marketId: HRSIndustry.resolve(st.settings).id, site: SITE, at: Date.now(), jdId: jd.id, jobTitle: jd.title, detail: !!dOn,
         rules: { hardRequirements: (g.hard || []).slice(), optionalKeywords: (g.bonus || []).slice(), requireChip: !!g.requireChip },
         card: {
           summary: anon(prof.summary).slice(0, 4000), fields: JSON.parse(anon(JSON.stringify(prof.fields || {}))),

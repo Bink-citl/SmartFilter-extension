@@ -1683,7 +1683,7 @@
     //   没设（默认）：和以前一样在整份在线简历里找方向词。两种都算一遍存进评测集，有了数字再决定切不切
     var chat = { site: self.site, text: text, fields: fields, summary: item.summary || '', summaryExpected: !!item.summaryExpected, workLines: item.workLines || [] };
     var eopt = { mode: state.settings.chatEngine === 'unified' ? 'unified' : 'text', both: state.settings.evalCollect !== false, jobTitle: jd.title,
-      industry: window.HRSIndustry, chipWords: state.settings.chipWords, chipExclude: state.settings.chipExclude };
+      industry: window.HRSIndustry, market: HRSIndustry.resolve(state.settings) };
     // v1.7.0 条件 = 在招岗位里的基础条件 + 智选硬性要求 + 加分项
     var rules = PL().rulesOf ? PL().rulesOf(jd, state.jds, 'screen') : jd;
     // v1.9.27 开了「简历详情」的岗位：会话顶部只判基础条件，关键词看完整简历（打分 + 一票否决 + 可选 AI）
@@ -2405,7 +2405,7 @@
       var R = rules || {};
       var V = function (r) { return r ? { verdict: r.verdict, reason: anon((r.reasons || [])[0] || '').slice(0, 200), mode: r.engineMode } : null; };
       var sample = {
-        kind: 'chat', site: site, at: Date.now(), jdId: jd.id, jobTitle: jd.title, detail: false,
+        marketId: HRSIndustry.resolve(state.settings).id, kind: 'chat', site: site, at: Date.now(), jdId: jd.id, jobTitle: jd.title, detail: false,
         rules: { hardRequirements: (R.hardRequirements || []).slice(), optionalKeywords: (R.optionalKeywords || []).slice(), requireChip: !!R.requireChip },
         card: { summary: anon(chat.summary).slice(0, 4000), text: anon(chat.text).slice(0, 6000), fields: JSON.parse(anon(JSON.stringify(chat.fields || {}))),
           workLines: (chat.workLines || []).map(anon), summaryExpected: !!chat.summaryExpected },
