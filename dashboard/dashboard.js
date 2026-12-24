@@ -630,7 +630,8 @@
         // v3.3.0 统一判定引擎：和打招呼、智选同一套规则，岗位知识库里补充的叫法也算
         var ds = data.settings || {};
         if (window.HRSJobKB && HRSJobKB.applySettings) HRSJobKB.applySettings(ds);
-        var res = window.HRSEngine ? HRSEngine.judgeText(first.text, f, jd, { chipWords: ds.chipWords, chipExclude: ds.chipExclude }) : HRSMatcher.match({ text: first.text, fields: f }, jd);
+        var rules = HRSPlan.rulesOf(jd, data.jds, 'screen');
+        var res = HRSEngine.judgeText(first.text, f, rules, { market: HRSIndustry.resolve(ds) });
         var vcls = res.verdict === 'pass' ? 'pass' : res.verdict === 'review' ? 'review' : 'reject';
         matchHtml = '<div style="font-size:var(--fs-lg);font-weight:700;margin-bottom:8px;">匹配得分：<b>' + res.score + '</b>/100' +
           ' <span class="verdict v-' + vcls + '">' + (res.verdict === 'pass' ? '通过' : res.verdict === 'review' ? '待复核' : '拒绝') + '</span></div>' +
