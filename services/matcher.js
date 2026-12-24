@@ -496,13 +496,18 @@
     var industry = null;
     if (d.requireChip) {
       var IND = opts.industry || (typeof HRSIndustry !== 'undefined' ? HRSIndustry : null);
-      if (IND) {
-        industry = IND.judge(profile && profile.industryText != null ? profile.industryText : summary, opts.chipWords, opts.chipExclude, profile && profile.workLines);
-        if (industry.chip) okList.push('芯片公司：' + industry.hit);
-        else if (!industry.known) unknown.push('过往公司读不到（要求芯片行业）');
-        else miss.push('过往公司都不是芯片公司（' + industry.companies.slice(0, 4).join('、') + (industry.companies.length > 4 ? '等' : '') + '）');
-        rows.push({ rule: '芯片行业', ok: industry.chip ? true : (industry.known ? false : null),
-          got: industry.chip ? '「' + industry.hit + '」命中「' + industry.word + '」' : (industry.known ? industry.companies.join('、') + ' 都不是' : '没读到公司名') });
+      var market = opts.market || { name: '芯片', words: opts.chipWords, exclude: opts.chipExclude };
+      var rule = market.name + '行业经历';
+      if (!IND || (Array.isArray(market.words) && !IND.prepWords(market.words).length)) {
+        unknown.push('请在企业市场定位中配置' + market.name + '识别词');
+        rows.push({ kind: 'industry', rule: rule, ok: null, got: '缺少识别规则' });
+      } else {
+        industry = IND.judge(profile && profile.industryText != null ? profile.industryText : summary, market.words, market.exclude, profile && profile.workLines);
+        if (industry.matched) okList.push(rule + '：' + industry.hit);
+        else if (!industry.known) unknown.push('过往公司读不到（要求' + rule + '）');
+        else miss.push('过往公司未命中' + market.name + '识别词（' + industry.companies.slice(0, 4).join('、') + '）');
+        rows.push({ kind: 'industry', rule: rule, ok: industry.matched ? true : (industry.known ? false : null),
+          got: industry.matched ? '「' + industry.hit + '」命中「' + industry.word + '」' : (industry.known ? industry.companies.join('、') + ' 未命中' : '没读到公司名') });
       }
     }
 

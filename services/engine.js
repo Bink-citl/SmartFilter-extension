@@ -65,7 +65,7 @@
 
   function matchOpt(opt, withJob) {
     opt = opt || {};
-    return { now: opt.now, jobTitle: withJob ? opt.jobTitle : undefined, industry: opt.industry || (typeof HRSIndustry !== 'undefined' ? HRSIndustry : null), chipWords: opt.chipWords, chipExclude: opt.chipExclude };
+    return { now: opt.now, jobTitle: withJob ? opt.jobTitle : undefined, industry: opt.industry || (typeof HRSIndustry !== 'undefined' ? HRSIndustry : null), market: opt.market, chipWords: opt.chipWords, chipExclude: opt.chipExclude };
   }
 
   /** 判一张卡片。rules：{ hardRequirements, optionalKeywords, requireChip }。返回 matcher 的结果 */
@@ -89,7 +89,7 @@
   }
 
   /** 一段完整简历（报表里上传的 PDF / Word）：没有按行的工作经历，按全文判 */
-  function judgeText(text, fields, rules, opt) { return M.match({ text: text || '', fields: fields || {} }, rules || {}, matchOpt(opt, false)); }
+  function judgeText(text, fields, rules, opt) { return M.match({ text: text || '', industryText: text || '', fields: fields || {} }, rules || {}, matchOpt(opt, false)); }
 
   return { cardProfile: cardProfile, chatProfile: chatProfile, judgeCard: judgeCard, judgeChat: judgeChat, judgeText: judgeText, datedLines: datedLines };
 });

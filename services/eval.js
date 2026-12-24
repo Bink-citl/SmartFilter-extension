@@ -39,7 +39,7 @@
     opts = opts || {};
     var c = s.card || {};
     var now = s.at ? new Date(s.at) : new Date();
-    var o = { now: now, jobTitle: s.jobTitle, industry: opts.industry, chipWords: opts.chipWords, chipExclude: opts.chipExclude };
+    var o = { now: now, jobTitle: s.jobTitle, industry: opts.industry, market: opts.market, chipWords: opts.chipWords, chipExclude: opts.chipExclude };
     if (s.kind === 'chat') {
       var J = EN.judgeChat({ site: s.site, text: c.text, summary: c.summary, fields: c.fields, summaryExpected: c.summaryExpected, workLines: c.workLines },
         s.rules || {}, Object.assign(o, { mode: opts.chatMode, both: true }));
@@ -144,7 +144,7 @@
   function importSet(local, data) {
     var inc = (data && Array.isArray(data.samples)) ? data.samples : (Array.isArray(data) ? data : null);
     if (!inc) throw new Error('这不是 Smart Filter 导出的评测集');
-    var list = (local || []).slice(), byId = {}, out = { list: list, added: 0, same: 0, labeled: 0, conflicts: [] };
+    var list = (local || []).slice(), byId = Object.create(null), out = { list: list, added: 0, same: 0, labeled: 0, conflicts: [] };
     list.forEach(function (s) { byId[s.id] = s; });
     inc.forEach(function (s) {
       if (!s || !s.id || !s.card) return;
@@ -199,12 +199,15 @@
   /** 导出：只留判定要用的内容，再去一遍电话、邮箱 */
   function exportSet(samples, guides) {
     var clean = function (x) {
-      return JSON.parse(JSON.stringify(x).replace(/1[3-9]\d{9}/g, '<电话>').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '<邮箱>')
-        .replace(/(微信|wechat|vx)\s*[:：号]?\s*[A-Za-z][\w-]{5,19}/gi, '$1<微信>').replace(/\d{17}[\dXx]/g, '<证件号>'));
+      return JSON.parse(JSON.stringify(x, function (key, value) {
+        if (typeof value !== 'string' || key === 'id' || key === 'marketId') return value;
+        return value.replace(/1[3-9]\d{9}/g, '<电话>').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '<邮箱>')
+          .replace(/(微信|wechat|vx)\s*[:：号]?\s*[A-Za-z][\w-]{5,19}/gi, '$1<微信>').replace(/\d{17}[\dXx]/g, '<证件号>');
+      }));
     };
     return { format: 'smart-filter-eval', version: 1, exportedAt: new Date().toISOString(), guides: guides || {},
       samples: samples.filter(function (s) { return s.label; }).map(function (s) {
-        return clean({ id: s.id, kind: s.kind || 'card', site: s.site, at: s.at, jobTitle: s.jobTitle, detail: s.detail, rules: s.rules, card: s.card, verdict: s.verdict, reason: s.reason, engine: s.engine, verdicts: s.verdicts, label: s.label, note: s.note || '', label2: s.label2 || undefined });
+        return clean({ id: s.id, marketId: s.marketId || 'chip', kind: s.kind || 'card', site: s.site, at: s.at, jobTitle: s.jobTitle, detail: s.detail, rules: s.rules, card: s.card, verdict: s.verdict, reason: s.reason, engine: s.engine, verdicts: s.verdicts, label: s.label, note: s.note || '', label2: s.label2 || undefined });
       }) };
   }
 

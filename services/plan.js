@@ -310,7 +310,7 @@
   function baseSummary(jd, jds) {
     var b = baseOf(jd, jds);
     var t = baseLines(b);
-    if (b.chip) t.push('芯片行业');
+    if (b.chip) t.push('目标行业经历');
     return t;
   }
 

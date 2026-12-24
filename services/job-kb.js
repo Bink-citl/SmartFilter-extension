@@ -18,7 +18,7 @@
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.HRSJobKB = factory();
+  else root.HRSJobKB = root.HRSJobKB || factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
@@ -63,11 +63,42 @@
   // 太泛的叫法：只靠它命中、同时又有别的方向被明确命中时，不算这个方向
   // （「FPGA原型验证」不算数字验证，「软件测试工程师」不算软件开发和芯片测试）
   var WEAK = { dv: ['验证'], sw: ['软件', 'linux', 'software'], hw: ['硬件', 'hardware'], pd: ['后端', '时序', 'sta'], test: ['测试工程师'], mkt: ['市场', '运营'], qa: ['质量', 'quality'], hr: ['培训'], analog: ['rf'] };
+  var GROUPS = { people: '人力与行政', finance: '财务与法务', business: '市场与销售', product: '产品与项目', supply: '采购与质量', tech: '技术研发', other: '综合业务', ic: '芯片研发', internet: '互联网业务', ai: '人工智能研发', design: '设计创意', manufacturing: '生产制造', healthcare: '医疗与临床' };
+  var specialist = { chip: 'ic', internet: 'internet', ai: 'ai', design: 'design', manufacturing: 'manufacturing', healthcare: 'healthcare' };
+  var common = ['people','finance','business','product','supply','tech','other'];
+  var roles = { hr:'people', admin:'people', fin:'finance', legal:'finance', sales:'business', mkt:'business', prod:'product', pm:'product', scm:'supply', qa:'supply' };
+  KB.forEach(function (f) { f.g = roles[f.id] || f.g; });
+  [
+    ['governance','公司治理','other',['公司治理','董事会秘书','董办']],
+    ['archive','档案管理','people',['档案管理','档案管理员','档案专员']],
+    ['controls','内部控制','finance',['内部控制','内控专员','内控经理']],
+    ['ecommerce','电商运营','internet',['电商运营','店铺运营','平台电商运营']],
+    ['growth','用户增长','internet',['用户增长','增长运营','用户增长经理']],
+    ['mlops','机器学习平台','ai',['机器学习平台','MLOps','模型部署工程师']],
+    ['nlp','自然语言处理','ai',['自然语言处理','NLP工程师','大语言模型研发']],
+    ['ux','用户体验设计','design',['用户体验设计','交互设计','UX设计师']],
+    ['visual','视觉设计','design',['视觉设计','品牌视觉','平面设计']],
+    ['production','生产管理','manufacturing',['生产主管','生产管理','车间主任']],
+    ['maintenance','设备维护','manufacturing',['设备维护','设备维修','维修工程师']],
+    ['clinical','临床研究','healthcare',['临床研究','临床监查','临床试验协调员']],
+    ['regulatory','药品注册','healthcare',['药品注册','药事注册','注册事务专员']]
+  ].forEach(function (r) { KB.push({ id:r[0], n:r[1], g:r[2], kw:r[3], near:{} }); });
+  function groupsFor(st) {
+    var id = st.marketId || 'chip', special = specialist[id] || (id.startsWith('custom:') ? 'specialty' : '');
+    var groups = {};
+    if (special) groups[special] = GROUPS[special] || id.slice(7) + '专业岗位';
+    common.forEach(function (g) { groups[g] = GROUPS[g]; });
+    return groups;
+  }
+  function configKey(st) { return 'jobKB/' + (st.marketId || 'chip'); }
+  function config(st) {
+    return st[configKey(st)] || { kbFamilies: st.kbFamilies || [], kbRemoved: st.kbRemoved || [], kbExtra: st.kbExtra || {} };
+  }
   var BUILTIN = KB.slice();   // 内置的方向（删了也留在这里，可以恢复）
   BUILTIN.forEach(function (f) { f.base = f.kw.slice(); f.builtin = true; });
   var BY = {}, ALL = {};   // BY：正在用的方向；ALL：包括删掉的，显示名字用
   BUILTIN.forEach(function (f) { BY[f.id] = ALL[f.id] = f; });
-  var GROUPS = { ic: '芯片', tech: '其他技术', biz: '职能' };
+
 
   /**
    * 以设置为准重建知识库（每次调用都先恢复成内置的，再按设置改）
@@ -78,20 +109,23 @@
   function extend(extra, custom) {
     custom = custom || {};
     var removed = custom.removed || [];
-    KB.length = 0; BY = {};
+    KB.length = 0; BY = {}; ALL = {};
     BUILTIN.forEach(function (f) {
       f.kw = f.base.slice(); f.added = [];
+      if (!f.kw.includes(clean(f.n))) f.kw.push(clean(f.n));
+      if (custom.groups && !custom.groups[f.g]) return;
+      ALL[f.id] = f;
       if (removed.indexOf(f.id) >= 0) return;
       KB.push(f); BY[f.id] = f;
     });
     (custom.families || []).forEach(function (u) {
       if (!u || !u.id || !u.n || BY[u.id] || removed.indexOf(u.id) >= 0) return;
       var kw = [];
-      (u.kw || []).forEach(function (w) { var k = clean(w); if (k.length >= 2 && kw.indexOf(k) < 0) kw.push(k); });
+      [u.n].concat(u.kw || []).forEach(function (w) { var k = clean(w); if (k.length >= 2 && kw.indexOf(k) < 0) kw.push(k); });
       if (!kw.length) return;
       var near = {};
       Object.keys(u.near || {}).forEach(function (k) { var w = +u.near[k]; if (k !== u.id && w > 0 && w <= 1) near[k] = w; });
-      var f = { id: u.id, n: String(u.n).trim(), g: GROUPS[u.g] ? u.g : 'tech', kw: kw, base: kw.slice(), near: near, added: [], custom: true };
+      var f = { id: u.id, n: String(u.n).trim(), g: (custom.groups || GROUPS)[u.g] ? u.g : 'other', kw: kw, base: kw.slice(), near: near, added: [], custom: true };
       KB.push(f); BY[f.id] = ALL[f.id] = f;
     });
     Object.keys(extra || {}).forEach(function (id) {
@@ -107,12 +141,13 @@
   /** 按设置重建：页面、后台、工作台都调这一个 */
   function applySettings(st) {
     st = st || {};
-    extend(st.kbExtra, { families: st.kbFamilies, removed: st.kbRemoved });
+    var cfg = config(st);
+    extend(cfg.kbExtra, { families: cfg.kbFamilies, removed: cfg.kbRemoved, groups: groupsFor(st) });
   }
   /** 内置方向里被删掉的那些（工作台显示「恢复」用） */
   function removedBuiltins(st) {
-    var r = (st && st.kbRemoved) || [];
-    return BUILTIN.filter(function (f) { return r.indexOf(f.id) >= 0; });
+    var r = config(st || {}).kbRemoved || [], groups = groupsFor(st || {});
+    return BUILTIN.filter(function (f) { return groups[f.g] && r.indexOf(f.id) >= 0; });
   }
   /** 「数字验证 60%，数字设计」→ { dv: 0.6, de: 0.6 }。不写百分比按 60% 算，认不出的名字放进 unknown */
   function parseNear(text) {
@@ -212,14 +247,15 @@
   /** 大方向写法（「数字IC」「芯片」）展开成几个方向 */
   function umbOf(term) {
     var t = compact(term), out = [];
-    UMB.forEach(function (u) { if (u.re.test(t)) u.f.forEach(function (k) { if (out.indexOf(k) < 0) out.push(k); }); });
+    UMB.forEach(function (u) { if (u.re.test(t)) u.f.forEach(function (k) { if (BY[k] && out.indexOf(k) < 0) out.push(k); }); });
     return out;
   }
   /** 两个方向的相近程度：同一个 1，知识库里写了相近按写的，没写 0 */
   function nearW(a, b) {
-    if (a === b) return 1;
+
     var fa = BY[a], fb = BY[b];
     if (!fa || !fb) return 0;   // 删掉的方向不算相近
+    if (a === b) return 1;
     return Math.max(fa.near[b] || 0, fb.near[a] || 0);
   }
   function name(id) { return ALL[id] ? ALL[id].n : id; }
@@ -246,5 +282,5 @@
     return { same: false, s: s, why: '' };
   }
 
-  return { KB: KB, GROUPS: GROUPS, extend: extend, applySettings: applySettings, removedBuiltins: removedBuiltins, parseNear: parseNear, hasWord: hasWord, kwHit: kwHit, retrieve: retrieve, famsOf: famsOf, umbOf: umbOf, nearW: nearW, name: name, samePosition: samePosition, sim: sim, vec: vec, truncated: truncated, clean: clean };
+  return { config: config, configKey: configKey, groupsFor: groupsFor, KB: KB, GROUPS: GROUPS, extend: extend, applySettings: applySettings, removedBuiltins: removedBuiltins, parseNear: parseNear, hasWord: hasWord, kwHit: kwHit, retrieve: retrieve, famsOf: famsOf, umbOf: umbOf, nearW: nearW, name: name, samePosition: samePosition, sim: sim, vec: vec, truncated: truncated, clean: clean };
 });

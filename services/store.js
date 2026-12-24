@@ -13,6 +13,8 @@
 
   var DEFAULT_SETTINGS = {
     version: 8,
+    marketId: 'general',
+    marketRules: {},
     // 运行模式由 masterEnabled + dryRun 组合表示：停止=false/* | 试运行=true/true | 正式运行=true/false
     masterEnabled: true,          // 总开关
     dryRun: true,                 // 试运行：仅判定不动手（首次安装默认开启）
@@ -98,6 +100,7 @@
       chromeRef.storage.local.get('settings', function (obj) {
         var raw = obj.settings || {};
         var s = deepMerge(JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), raw);
+        if (!raw.marketId && obj.settings) s.marketId = 'chip';
         // v3 迁移：旧配置升级后直接进入自动发送，避免总开关未开或确认弹窗卡住。
         if (!raw.version || raw.version < 3) {
           s.masterEnabled = true;
